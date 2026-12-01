@@ -13,8 +13,23 @@ type SqliteConfig struct {
 	MaxOpenConns int
 }
 
+// SqlitePath es la base de la API dentro del contenedor (volumen /app/data).
+const SqlitePath = "./data/rustdeskapi.db"
+
+// SqliteDSN agrega las opciones de sqlite que usa el fork adbeels:
+//   - journal_mode=WAL: lectores y escritor no se bloquean y cada commit escribe al final del WAL en vez de
+//     reescribir la base y su diario; es persistente en el archivo.
+//   - synchronous=NORMAL: con WAL no hace fsync en cada commit, solo al pasar el WAL a la base. Un corte de luz
+//     puede perder los últimos commits (latidos), pero la base no se corrompe.
+//   - busy_timeout=10000: espera hasta 10 s un candado antes de dar «database is locked» (antes 5 s).
+//
+// Ver MANTENIMIENTO.md, ronda 5.
+func SqliteDSN(path string) string {
+	return path + "?_journal_mode=WAL&_synchronous=NORMAL&_busy_timeout=10000"
+}
+
 func NewSqlite(sqliteConf *SqliteConfig, logwriter logger.Writer) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("./data/rustdeskapi.db"), &gorm.Config{
+	db, err := gorm.Open(sqlite.Open(SqliteDSN(SqlitePath)), &gorm.Config{
 		DisableForeignKeyConstraintWhenMigrating: true,
 		Logger: logger.New(
 			logwriter, // io writer
