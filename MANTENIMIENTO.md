@@ -390,3 +390,30 @@ Los fallos venían del código heredado, no de las dependencias. Todos quedaron 
 - Dar de alta equipos sigue sin pedir autenticación (es el protocolo del cliente): contra una avalancha de altas
   falsas, el límite de peticiones va en el proxy inverso.
 - sqlite sin WAL (ver la nota de la ronda 1).
+
+## 2026-12-01 · Ronda 5: sqlite en WAL y mantenimiento (`v2.7-adbeels.6`)
+
+Sale de la revisión del 2026-12-01 en el ambiente de pruebas: del 2026-11-11 al 2026-12-01 hubo **722 escrituras de
+más de 1 s** (unas 36 al día), todas en el `UPDATE peers` del latido (`service/peer.go`). Mediana 1.08 s, máximo
+4.09 s, más a las 02 h (respaldos del servidor). Ningún «database is locked», pero hubo uno el 2026-10-24, y en
+producción serán 40–60 equipos.
+
+- **sqlite en modo WAL** (`lib/orm/sqlite.go`, `SqliteDSN`). Antes la API abría la base sin opciones: diario clásico,
+  `synchronous=FULL` (varios fsync por escritura) y 5 s de espera por candado. Ahora:
+  - `journal_mode=WAL`: los lectores no bloquean al escritor y cada commit escribe al final de `rustdeskapi.db-wal`.
+    El modo queda guardado en el archivo: la primera vez que arranca la `.6` convierte la base existente.
+  - `synchronous=NORMAL`: sin fsync en cada commit, solo al pasar el WAL a la base. Ante un corte de luz se pueden
+    perder los últimos commits (latidos), pero la base no se corrompe.
+  - `busy_timeout=10000`: 10 s de espera por candado antes de «database is locked».
+  - Junto a la base aparecen `rustdeskapi.db-wal` y `rustdeskapi.db-shm`. **Respaldar la carpeta entera** (es lo que
+    hace `respaldar.sh` del ambiente, con los contenedores detenidos). Copiar solo el `.db` en vivo puede perder lo
+    que está en el WAL.
+  - Volver a una imagen anterior funciona: sqlite lee una base en WAL aunque no se lo pidan.
+  - Prueba nueva `lib/orm/sqlite_test.go`: comprueba las tres opciones en varias conexiones del pool.
+- **Node 24.22.3** en la etapa que compila la consola (versión de seguridad del 2026-11-10). Node no llega a la
+  imagen final.
+- **La revisión semanal ya no se pausa sola.** GitHub apaga las corridas programadas de un repo público tras 60 días
+  sin actividad, y no vuelven solas. El job `mantener-activa` (solo en la corrida programada y a mano) vuelve a
+  habilitar el workflow con la API de GitHub, lo que reinicia ese plazo. Es la técnica habitual, pero GitHub no la
+  documenta: si un día el workflow aparece `disabled_inactivity`, reactivarlo con `gh workflow enable imagen.yml`.
+- Sin cambios de dependencias de Go: govulncheck sigue en 0 alcanzables. Go 1.27.4 y Alpine 3.24.4 siguen al día.

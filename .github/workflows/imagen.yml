@@ -34,6 +34,21 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           "$(go env GOPATH)/bin/govulncheck" ./...
 
+  mantener-activa:
+    # GitHub pausa las corridas programadas de un repo público tras 60 días sin actividad, y no vuelven solas.
+    # Volver a habilitar este workflow en cada corrida semanal reinicia ese plazo. Es la técnica habitual
+    # (p. ej. keepalive-workflow), pero GitHub no la documenta: si un día falla, reactivar a mano. Ver MANTENIMIENTO.md.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Habilitar de nuevo este workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh api -X PUT "repos/$REPO/actions/workflows/imagen.yml/enable"
+
   imagen:
     # En PR y a mano solo construye (valida el Dockerfile); publica únicamente con etiqueta
     needs: revisar

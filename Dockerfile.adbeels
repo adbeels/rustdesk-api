@@ -5,7 +5,7 @@
 #   docker build -f Dockerfile.adbeels --build-arg VERSION=v2.7-adbeels.5 -t rustdesk-api:prueba .
 
 # --- Consola web (fork adbeels/rustdesk-api-web, ver su MANTENIMIENTO.md) ----
-FROM node:24.22.2-alpine3.24@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS consola
+FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS consola
 ARG WEB_REPO=https://github.com/adbeels/rustdesk-api-web.git
 # Dependencias al día (npm audit 0), sin cliente web y con cierre de sesión en el servidor
 ARG WEB_COMMIT=71d1e34d4b55b81b921bc7e9d63b0c86c8bb0168
